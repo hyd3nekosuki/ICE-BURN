@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ICE-BURN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="app-header">
+    <h1>ICE-BURN</h1>
+    <div class="toolbar">
+        <button id="btnOpen">入力ファイルを開く (JSON)</button>
+        <input type="file" id="fileInput" accept="application/json" hidden>
+        <button id="btnSave" disabled>保存 (JSON)</button>
+        <span id="fileName" class="file-name">(未読み込み)</span>
+    </div>
+</header>
+
+<main class="app-main" id="appMain" hidden>
+    <!-- 左上: 炉心配置 -->
+    <section class="panel panel-core">
+        <h2>炉心配置</h2>
+        <div class="core-canvas-wrap">
+            <canvas id="coreCanvas" width="520" height="520"></canvas>
+            <div class="core-mode-toggle" role="group" aria-label="操作モード">
+                <button type="button" id="btnModeLoad" class="mode-btn">装荷</button>
+                <button type="button" id="btnModeSwap" class="mode-btn">交換</button>
+            </div>
+        </div>
+        <details class="hint-details">
+            <summary>操作方法</summary>
+            <p class="hint">
+                長押し(右クリック): マーカーを設置/移動。同じ位置でもう一度長押しすると解除<br>
+                「装荷」モード: タップ(左クリック)で選択中の集合体を配置。マーカーがある時はマーカーとの矩形範囲を一括配置<br>
+                「交換」モード: マーカーが無ければタップでマーカーを設置。マーカーがある時はタップした位置と入れ替え<br>
+                2本指タップ(中クリック): セル情報を表示
+            </p>
+        </details>
+        <div class="button-row">
+            <button id="btnFlipH" disabled>左右反転</button>
+            <button id="btnFlipV" disabled>上下反転</button>
+            <button id="btnFlipD" disabled>対角反転</button>
+        </div>
+    </section>
+
+    <!-- 右上: 集合体一覧 -->
+    <section class="panel panel-assembly">
+        <h2>集合体一覧</h2>
+        <div class="assembly-table-wrap">
+            <table class="assembly-table">
+                <thead><tr><th>色</th><th>名前</th><th>配置時の燃焼度[GWd/t]</th></tr></thead>
+                <tbody id="assemblyTableBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 左下: 分布表示 -->
+    <section class="panel panel-dist">
+        <h2>分布表示</h2>
+        <div class="dist-canvas-wrap">
+            <canvas id="distCanvas" width="420" height="420"></canvas>
+            <div class="colorbar-wrap">
+                <div id="colorBarMax" class="colorbar-label"></div>
+                <canvas id="colorBarCanvas" width="24" height="300"></canvas>
+                <div id="colorBarMin" class="colorbar-label"></div>
+            </div>
+        </div>
+        <details class="hint-details">
+            <summary>操作方法</summary>
+            <p class="hint">ドラッグ: 回転 / ホイール: 拡大縮小 / ダブルクリック: 視点リセット</p>
+        </details>
+        <div class="dist-controls">
+            <select id="distSelect"></select>
+            <label class="checkbox-row">
+                <input type="checkbox" id="chkAdjoint" disabled> 随伴計算
+            </label>
+        </div>
+    </section>
+
+    <!-- 右下: 計算結果・操作 -->
+    <section class="panel panel-controls">
+        <div class="info-box" id="infoBox"></div>
+
+        <fieldset class="burnup-controls">
+            <legend>燃焼計算</legend>
+            <label>1ステップの燃焼度増分 [GWd/t]
+                <input type="number" id="deltaBurnup" value="0.5" step="0.1" min="0.01">
+            </label>
+            <label>燃焼度増分の上限 [GWd/t]
+                <input type="number" id="burnupLimit" value="10" step="1" min="0.1">
+            </label>
+            <div class="button-row">
+                <button id="btnUndo" disabled>元に戻す</button>
+                <button id="btnRedo" disabled>やり直す</button>
+                <button id="btnBurnStart" disabled>燃焼計算開始</button>
+                <button id="btnBurnStop" disabled>停止</button>
+            </div>
+        </fieldset>
+    </section>
+</main>
+
+<script src="js/util.js"></script>
+<script src="js/colorUtil.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/crossSection.js"></script>
+<script src="js/assemblyData.js"></script>
+<script src="js/coreData.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/history.js"></script>
+<script src="js/plot3d.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

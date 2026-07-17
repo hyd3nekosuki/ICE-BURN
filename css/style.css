@@ -1,0 +1,307 @@
+:root {
+    --bg: #f4f5f7;
+    --panel-bg: #ffffff;
+    --border: #d7dae0;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif;
+    /* Base text size scales with vmin (the smaller of viewport width/height)
+       so the whole UI shrinks on short/small screens too, not just narrow
+       ones -- this is what keeps the full 2x2 layout fitting inside one
+       screen height without a page scrollbar. */
+    font-size: clamp(11px, 1.05vmin + 6px, 19px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.app-header {
+    flex: 0 0 auto;
+    padding: 0.6em 20px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.app-header h1 {
+    font-size: 1.3rem;
+    margin: 0;
+}
+.app-header h1 .sub {
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: normal;
+    margin-left: 8px;
+}
+
+.toolbar { display: flex; align-items: center; gap: 8px; }
+.file-name { color: var(--muted); font-size: 0.9rem; }
+
+button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 0.4em 0.8em;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--accent-hover); }
+button:disabled { background: #b9bfca; cursor: not-allowed; }
+
+select, input[type=number] {
+    padding: 0.25em 0.4em;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.95rem;
+}
+
+.app-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 0.8em 16px;
+    padding: 0.8em 20px;
+    overflow-y: auto;
+}
+
+@media (max-width: 980px) {
+    /* CSS Grid's "auto" row-track sizing splits leftover space evenly across
+       rows once content is clipped (panel has overflow:hidden), regardless
+       of how much height each panel's content actually needs -- on a phone
+       this squashed every panel to an equal ~1/4 slice, cutting the core
+       layout/distribution canvases off mid-figure and collapsing the
+       assembly list to near-zero height. A column flex layout instead sizes
+       each panel to its own content (min-clamped canvases included) and
+       leaves any leftover-vs-viewport mismatch to app-main's own
+       overflow-y: auto, so the user gets one predictable page scrollbar
+       instead of four silently-clipped panels. */
+    .app-main { display: flex; flex-direction: column; }
+    .panel { flex: 0 0 auto; }
+}
+
+.panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7em 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+.panel h2 { flex: 0 0 auto; font-size: 1.15rem; margin: 0 0 8px; }
+
+.core-canvas-wrap, .dist-canvas-wrap {
+    display: flex;
+    gap: 12px;
+    /* flex-start (not center): with center alignment, browsers won't let you
+       scroll to the part of an overflowing child that pokes out on the
+       start side, effectively hiding it. flex-start keeps all overflow on
+       the end side, where the wrap's own scrollbar can always reach it. */
+    align-items: flex-start;
+    justify-content: flex-start;
+    flex: 1 1 0;
+    overflow: auto;
+}
+/* Without this, a squeezed wrap just clips the (still 220px) canvas down to
+   a thin scrollable sliver. Giving the wrap the same floor instead pushes
+   the overflow up to the panel/page, which already know how to scroll
+   (app-main's own overflow-y: auto), so the user gets one predictable
+   page scrollbar and always sees the full canvas, not a peephole. */
+.core-canvas-wrap { min-height: 220px; min-width: 220px; }
+.dist-canvas-wrap { min-height: 220px; min-width: 296px; }
+
+.core-mode-toggle {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.mode-btn {
+    background: #e5e7eb;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5em 0.9em;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+.mode-btn:hover { background: #d7dae0; }
+.mode-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+.mode-btn.active:hover { background: var(--accent-hover); }
+
+#coreCanvas, #distCanvas {
+    border: 1px solid var(--border);
+    background: #222;
+    /* Floor the on-screen size so the plot never shrinks to an unusable
+       size on a narrow/short window -- below this, the wrap scrolls
+       instead of squeezing the canvas further. Matches the JS-side
+       raster floor in resizeCanvases() so the canvas stays crisp at the
+       floor instead of being upscaled. */
+    min-width: 220px;
+    min-height: 220px;
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    /* long-press (core) / drag (dist) are custom touch gestures -- suppress
+       iOS's built-in long-press callout menu and text-selection so they
+       don't pop up mid-gesture. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+#coreCanvas { cursor: crosshair; }
+#distCanvas { cursor: grab; }
+#distCanvas:active { cursor: grabbing; }
+
+.hint { margin: 4px 0 0; }
+
+.hint-details {
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 6px 0;
+}
+.hint-details summary {
+    cursor: pointer;
+    user-select: none;
+}
+.hint-details summary:hover { color: var(--text); }
+
+.button-row { flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+
+.assembly-table-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+@media (max-width: 980px) {
+    /* flex: 1 1 0 above needs a sized flex parent to grow into; the
+       content-hugging mobile panel (see .app-main override above) has none,
+       so with min-height: 0 this would resolve back to 0 height, same
+       symptom as the grid-auto-row bug. Give it its own floor/ceiling
+       instead so the list is always reachable and never grows tall enough
+       to push the other three panels off-screen by itself. Placed after the
+       base rule (not inside it) so it wins the cascade at equal specificity. */
+    .assembly-table-wrap { flex: 0 0 auto; min-height: 160px; max-height: 45vh; }
+}
+
+.assembly-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+.assembly-table th, .assembly-table td {
+    border: 1px solid var(--border);
+    padding: 0.3em 0.4em;
+    text-align: left;
+}
+.assembly-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--panel-bg);
+    z-index: 1;
+}
+.assembly-table tbody tr { cursor: pointer; }
+.assembly-table tbody tr.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+.assembly-table td.swatch-cell { width: 2em; }
+.assembly-table .swatch {
+    width: 1.4em; height: 1.4em; border-radius: 4px; border: 1px solid rgba(0,0,0,.2);
+    display: inline-block;
+}
+.assembly-table input[type=text], .assembly-table input[type=number] {
+    width: 100%; border: none; background: transparent; font-size: 0.95rem;
+}
+.assembly-table input[type=color] { width: 2em; height: 1.7em; border: none; padding: 0; background: none; }
+
+.colorbar-wrap {
+    flex: 0 0 auto;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    overflow: hidden;
+}
+.colorbar-label { flex: 0 0 auto; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+#colorBarCanvas { flex: 1 1 auto; min-height: 0; max-height: 100%; }
+
+.dist-controls { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+
+.panel-controls { justify-content: flex-start; }
+.panel-controls .info-box { margin-top: 0; }
+.info-box {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    margin-top: 12px;
+    padding: 0.6em 0.9em;
+    background: #f8f9fb;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    white-space: pre-line;
+}
+
+.burnup-controls {
+    flex: 0 0 auto;
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5em 0.9em;
+}
+.burnup-controls legend { font-size: 0.95rem; padding: 0 4px; color: var(--muted); }
+.burnup-controls label { display: block; font-size: 0.85rem; margin: 5px 0; }
+.burnup-controls input[type=number] { width: 6em; margin-left: 6px; }
+.checkbox-row { display: flex; align-items: center; gap: 6px; }
+
+/* Coarse pointers (touch) can't hover and land less precisely than a mouse
+   cursor, so give tappable controls Apple/Google's ~44px minimum touch
+   target instead of the tighter mouse-sized padding used above. Scoped to
+   (hover: none) so mouse/trackpad users keep the compact desktop sizing. */
+@media (hover: none) and (pointer: coarse) {
+    button, select, input[type=number], input[type=text] {
+        min-height: 44px;
+    }
+    .assembly-table th, .assembly-table td {
+        padding: 0.6em 0.5em;
+    }
+    .assembly-table input[type=color] {
+        width: 2.6em;
+        height: 2.2em;
+    }
+    .checkbox-row input[type=checkbox] {
+        width: 1.3em;
+        height: 1.3em;
+    }
+    .button-row { gap: 10px; }
+}
